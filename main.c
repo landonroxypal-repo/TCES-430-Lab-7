@@ -52,7 +52,7 @@ typedef enum {
 #define CONTROL_REGISTER 0x8F
 #define LOWTHRESHREG 0x84 // and 0x85
 #define HIGHTHREHREG 0x86 // and 0x87
-#define LOW_THRESHOLD 0x4444
+#define LOW_THRESHOLD 0x0
 #define HIGH_THRESHOLD 0xBBBB
 #define PERSISTENCE_REG 0x8C
 #define SENSOR_ENABLE 0x80
@@ -378,8 +378,8 @@ int main(void)
   status = HAL_I2C_Mem_Write(
       &hi2c1,                   // I2C handle (e.g., &hi2c1)
 	  COLOR_MODULE_I2C_ADDR,      // Device address (shifted)
-	  CONTROL_REGISTER,        // Register address to read
-      I2C_MEMADD_SIZE_16BIT,   // Register address size (1 byte)
+	  LOWTHRESHREG,        // Register address to read
+	  I2C_MEMADD_SIZE_8BIT,   // Register address size (1 byte)
       two_byte_data,               // Pointer to data buffer
       2,                      // Number of bytes to write
       HAL_MAX_DELAY           // Timeout
@@ -392,8 +392,8 @@ int main(void)
   status = HAL_I2C_Mem_Write(
       &hi2c1,                   // I2C handle (e.g., &hi2c1)
 	  COLOR_MODULE_I2C_ADDR,      // Device address (shifted)
-	  CONTROL_REGISTER,        // Register address to read
-	  I2C_MEMADD_SIZE_16BIT,   // Register address size (1 byte)
+	  HIGHTHRESHREG,        // Register address to read
+	  I2C_MEMADD_SIZE_8BIT,   // Register address size (1 byte)
       two_byte_data,               // Pointer to data buffer
       2,                      // Number of bytes to write
       HAL_MAX_DELAY           // Timeout
@@ -440,7 +440,7 @@ int main(void)
       HAL_MAX_DELAY           // Timeout
   );
 
-  data = 0x13;
+  data = 0xe6;
 
   HAL_I2C_Master_Transmit(
       &hi2c1,
@@ -499,10 +499,10 @@ int main(void)
 
 		  // extract fields
 
-		  uint16_t clear = (buffer[0] << 8) + buffer[1];
-		  uint16_t red = (buffer[2] << 8) + buffer[3];
-		  uint16_t green = (buffer[4] << 8) + buffer[5];
-		  uint16_t blue = (buffer[6] << 8) + buffer[7];
+		  uint16_t clear = buffer[0] + (buffer[1] << 8);
+		  uint16_t red = buffer[2] + (buffer[3] << 8);
+		  uint16_t green = buffer[4] + (buffer[5] << 8);
+		  uint16_t blue = buffer[6] + (buffer[7] << 8);
 
 		  // Immediate alert banner + fresh raw values (no waiting for the 5 s timer)
 		  lcd_draw_alert(red, green, blue, clear);
@@ -528,15 +528,15 @@ int main(void)
 
 		  // extract fields
 
-		  uint16_t clear = (buffer[0] << 8) + buffer[1];
-		  uint16_t red = (buffer[2] << 8) + buffer[3];
-		  uint16_t green = (buffer[4] << 8) + buffer[5];
-		  uint16_t blue = (buffer[6] << 8) + buffer[7];
+		  uint16_t clear = buffer[0] + (buffer[1] << 8);
+		  uint16_t red = buffer[2] + (buffer[3] << 8);
+		  uint16_t green = buffer[4] + (buffer[5] << 8);
+		  uint16_t blue = buffer[6] + (buffer[7] << 8);
 
 		  // Normalize channels against clear channel
-		  float normalized_red = red / clear;
-		  float normalized_green = green / clear;
-		  float normalized_blue = blue / clear;
+		  float normalized_red = (float)red / clear;
+		  float normalized_green = (float)green / clear;
+		  float normalized_blue = (float)blue / clear;
 
 		  color_t determined_color;
 
