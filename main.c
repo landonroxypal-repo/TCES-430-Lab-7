@@ -81,7 +81,8 @@ SDRAM_HandleTypeDef hsdram1;
 /* USER CODE BEGIN PV */
 
 uint32_t report_count = 0;
-volatile timer_tripped = 0;
+volatile unsigned int timer_tripped = 0;
+volatile unsigned int too_bright_tripped = 0;
 
 /* USER CODE END PV */
 
@@ -315,12 +316,11 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
 
-	if (timer_tripped) {
-		  report_count++;
-
-		  timer_tripped = 0;
+	if (too_bright_tripped) {
+		too_bright_tripped = 0;
 
 		  uint8_t data = 0xe6;
+		  uint8_t buffer[8];
 
 		  HAL_I2C_Master_Transmit(
 			  &hi2c1,
@@ -330,8 +330,35 @@ int main(void)
 			  HAL_MAX_DELAY
 		  );
 
+		  // apparently I am supposed to toggle the status LED here?
+
+		  // Read 1 byte from register 0x92
+		  status = HAL_I2C_Mem_Read(
+			  &hi2c1,                   // I2C handle (e.g., &hi2c1)
+			  COLOR_MODULE_I2C_ADDR,      // Device address (shifted)
+			  BUFFER_REG,        // Register address to read
+			  I2C_MEMADD_SIZE_8BIT,   // Register address size (1 byte)
+			  buffer,               // Pointer to data buffer
+			  8,                      // Number of bytes to read
+			  HAL_MAX_DELAY           // Timeout
+		  );
+
+		  // extract fields
+
+		  uint16_t clear = (buffer[0] << 8) + buffer[1];
+		  uint16_t red = (buffer[2] << 8) + buffer[3];
+		  uint16_t green = (buffer[4] << 8) + buffer[5];
+		  uint16_t blue = (buffer[6] << 8) + buffer[7];
+
+		  // update screen with this
+	}
+
+	if (timer_tripped) {
+		  report_count++;
+
+		  timer_tripped = 0;
+
 		  uint8_t buffer[8];
-		  HAL_StatusTypeDef status;
 
 		  // Read 1 byte from register 0x92
 		  status = HAL_I2C_Mem_Read(
@@ -726,7 +753,7 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOC_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOI, GPIO_PIN_2, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOI, GPIO_PIN_2|GPIO_PIN_1, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(LCD_BL_CTRL_GPIO_Port, LCD_BL_CTRL_Pin, GPIO_PIN_SET);
@@ -740,8 +767,8 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_PULLUP;
   HAL_GPIO_Init(GPIOI, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : PI2 LCD_DISP_Pin */
-  GPIO_InitStruct.Pin = GPIO_PIN_2|LCD_DISP_Pin;
+  /*Configure GPIO pins : PI2 PI1 LCD_DISP_Pin */
+  GPIO_InitStruct.Pin = GPIO_PIN_2|GPIO_PIN_1|LCD_DISP_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
@@ -784,7 +811,12 @@ void BSP_LCD_ClockConfig(LTDC_HandleTypeDef *hltdc, void *Params)
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 	if (GPIO_Pin == GPIO_PIN_3) {
+		  HAL_GPIO_TogglePin(
+		      GPIOI,
+			  GPIO_PIN_1
+		  );
 
+		too_bright_tripped = 1;
 	}
 }
 
