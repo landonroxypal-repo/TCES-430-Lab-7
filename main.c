@@ -51,9 +51,9 @@ typedef enum {
 #define ATIME_REGISTER 0x81
 #define CONTROL_REGISTER 0x8F
 #define LOWTHRESHREG 0x84 // and 0x85
-#define HIGHTHREHREG 0x86 // and 0x87
+#define HIGHTHRESHREG 0x86 // and 0x87
 #define LOW_THRESHOLD 0x0
-#define HIGH_THRESHOLD 0xBBBB
+#define HIGH_THRESHOLD 0x9EE
 #define PERSISTENCE_REG 0x8C
 #define SENSOR_ENABLE 0x80
 #define BUFFER_REG 0x94
@@ -541,11 +541,11 @@ int main(void)
 		  color_t determined_color;
 
 		  // Determine color
-		  if (normalized_red > 0.75 && normalized_blue < 0.75 && normalized_green < 0.75) {
+		  if (normalized_red > 0.45 && normalized_blue < 0.45 && normalized_green < 0.45) {
 			  determined_color = RED;
-		  } else if (normalized_red < 0.75 && normalized_blue > 0.75 && normalized_green < 0.75) {
+		  } else if (normalized_red < 0.45 && normalized_blue > 0.45 && normalized_green < 0.45) {
 			  determined_color = BLUE;
-		  } else if (normalized_red < 0.75 && normalized_blue < 0.75 && normalized_green > 0.75) {
+		  } else if (normalized_red < 0.45 && normalized_blue < 0.45 && normalized_green > 0.45) {
 			  determined_color = GREEN;
 		  } else {
 			  determined_color = BLACK;
