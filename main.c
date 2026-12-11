@@ -81,6 +81,7 @@ SDRAM_HandleTypeDef hsdram1;
 /* USER CODE BEGIN PV */
 
 uint32_t report_count = 0;
+volatile timer_tripped = 0;
 
 /* USER CODE END PV */
 
@@ -301,6 +302,9 @@ int main(void)
 	  GPIO_PIN_2,
 	  GPIO_PIN_SET
   );
+
+  // Start TIM2
+  HAL_TIM_Base_Start_IT(&htim2);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -310,6 +314,61 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+
+	if (timer_tripped) {
+		  report_count++;
+
+		  timer_tripped = 0;
+
+		  uint8_t data = 0xe6;
+
+		  HAL_I2C_Master_Transmit(
+			  &hi2c1,
+			  COLOR_MODULE_I2C_ADDR,
+			  &data,
+			  1,
+			  HAL_MAX_DELAY
+		  );
+
+		  uint8_t buffer[8];
+		  HAL_StatusTypeDef status;
+
+		  // Read 1 byte from register 0x92
+		  status = HAL_I2C_Mem_Read(
+			  &hi2c1,                   // I2C handle (e.g., &hi2c1)
+			  COLOR_MODULE_I2C_ADDR,      // Device address (shifted)
+			  BUFFER_REG,        // Register address to read
+			  I2C_MEMADD_SIZE_8BIT,   // Register address size (1 byte)
+			  buffer,               // Pointer to data buffer
+			  8,                      // Number of bytes to read
+			  HAL_MAX_DELAY           // Timeout
+		  );
+
+		  // extract fields
+
+		  uint16_t clear = (buffer[0] << 8) + buffer[1];
+		  uint16_t red = (buffer[2] << 8) + buffer[3];
+		  uint16_t green = (buffer[4] << 8) + buffer[5];
+		  uint16_t blue = (buffer[6] << 8) + buffer[7];
+
+		  // Normalize channels against clear channel
+		  float normalized_red = red / clear;
+		  float normalized_green = green / clear;
+		  float normalized_blue = blue / clear;
+
+		  color_t determined_color;
+
+		  // Determine color
+		  if (normalized_red > 0.75 && normalized_blue < 0.75 && normalized_green < 0.75) {
+			  determined_color = RED;
+		  } else if (normalized_red < 0.75 && normalized_blue > 0.75 && normalized_green < 0.75) {
+			  determined_color = BLUE;
+		  } else if (normalized_red < 0.75 && normalized_blue < 0.75 && normalized_green > 0.75) {
+			  determined_color = GREEN;
+		  } else {
+			  determined_color = BLACK;
+		  }
+	}
   }
   /* USER CODE END 3 */
 }
@@ -734,54 +793,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim) {
 		  return;
 	  }
 
-	  uint8_t data = 0xe6;
-
-	  HAL_I2C_Master_Transmit(
-		  &hi2c1,
-		  COLOR_MODULE_I2C_ADDR,
-		  &data,
-		  1,
-		  HAL_MAX_DELAY
-	  );
-
-	  uint8_t buffer[8];
-	  HAL_StatusTypeDef status;
-
-	  // Read 1 byte from register 0x92
-	  status = HAL_I2C_Mem_Read(
-	      &hi2c1,                   // I2C handle (e.g., &hi2c1)
-		  COLOR_MODULE_I2C_ADDR,      // Device address (shifted)
-	      BUFFER_REG,        // Register address to read
-	      I2C_MEMADD_SIZE_8BIT,   // Register address size (1 byte)
-	      buffer,               // Pointer to data buffer
-	      8,                      // Number of bytes to read
-	      HAL_MAX_DELAY           // Timeout
-	  );
-
-	  // extract fields
-
-	  uint16_t clear = (buffer[0] << 8) + buffer[1];
-	  uint16_t red = (buffer[2] << 8) + buffer[3];
-	  uint16_t green = (buffer[4] << 8) + buffer[5];
-	  uint16_t blue = (buffer[6] << 8) + buffer[7];
-
-	  // Normalize channels against clear channel
-	  red /= clear;
-	  green /= clear;
-	  blue /= clear;
-
-	  color_t determined_color;
-
-	  // Determine color
-	  if (red > 0.75 && blue < 0.75 && green < 0.75) {
-		  determined_color = RED;
-	  } else if (red < 0.75 && blue > 0.75 && green < 0.75) {
-		  determined_color = BLUE;
-	  } else if (red < 0.75 && blue < 0.75 && green > 0.75) {
-	  	  determined_color = GREEN;
-	  } else {
-		  determined_color = BLACK;
-	  }
+	  timer_tripped = 1;
 }
 
 /* USER CODE END 4 */
